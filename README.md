@@ -7,7 +7,7 @@ A curated list of applications and executables recommended to exclude from the *
 <!-- TABLE_START -->
 | Application Name | Exe Name | Reason | Last Checked | Last Tested on Mod Version |
 | --- | --- | --- | --- | --- |
-| Directory Opus | `DOpus.exe` | Conflicts with DOpus' own proprietary styling that it applies to explorer based subprocesses | 2026-12-14 | 1.0.5.1 |
+| Directory Opus | `DOpus.exe` | Conflicts with DOpus' own proprietary styling that it applies to explorer based subprocesses, and over time, mods that override accent colours (such as custom title bar mods, this mod, Accent Highlight Color) can cause DOpus's light theme titlebar colour to become glitched into a solid fill of the system's accent colour, which looks wrong and is broken. Fixing it is not possible without manually restoring a backup or editing the theme files manually (quite difficult). It seems to bake itself into DOpus even after all mods / windhawk is disabled and is very hard to remove, usually happens after a few weeks. | 2026-12-14 | 1.0.5.1 |
 | Windhawk | `windhawk.exe` | TBD | TBD | TBD |
 | Telegram | `Telegram.exe` | TBD | TBD | TBD |
 | RetroBar | `RetroBar.exe` | TBD | TBD | TBD |
