@@ -36,9 +36,9 @@ DarkModeExcludeList:
 
 ---
 
-## Process Exclusion List
+## Custom Process Exclusion List
 
-Copy and paste into Windhawk's **Advanced → Process exclusion list**:
+Copy and paste into Win32 Moderniser's **Mod Settings → Advanced → Custom process exclusion list**:
 
 <!-- PROCESS_LIST_START -->
 ```text
