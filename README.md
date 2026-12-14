@@ -7,7 +7,7 @@ A curated list of applications and executables recommended to exclude from the *
 <!-- TABLE_START -->
 | Application Name | Exe Name | Reason | Last Checked | Last Tested on Mod Version |
 | --- | --- | --- | --- | --- |
-| Directory Opus | `DOpus.exe` | TBD | TBD | TBD |
+| Directory Opus | `DOpus.exe` | Conflicts with DOpus' own proprietary styling that it applies to explorer based subprocesses | 2026-12-14 | 1.0.5.1 |
 | Windhawk | `windhawk.exe` | TBD | TBD | TBD |
 | Telegram | `Telegram.exe` | TBD | TBD | TBD |
 | RetroBar | `RetroBar.exe` | TBD | TBD | TBD |
