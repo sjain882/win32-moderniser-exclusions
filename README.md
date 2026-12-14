@@ -11,7 +11,7 @@ A curated list of applications and executables recommended to exclude from the *
 | Windhawk | `windhawk.exe` | TBD | TBD | TBD |
 | Telegram | `Telegram.exe` | TBD | TBD | TBD |
 | RetroBar | `RetroBar.exe` | TBD | TBD | TBD |
-| SmartContextMenu | `SmartContextMenu.exe` | TBD | TBD | TBD |
+| SmartContextMenu | `SmartContextMenu.exe` | Broken settings window in dark theme (white areas everywhere) | 2026-12-14 | 1.0.5.1 |
 | ShareX | `ShareX.exe` | TBD | TBD | TBD |
 | SourceGit | `SourceGit.exe` | TBD | TBD | TBD |
 <!-- TABLE_END -->
@@ -31,6 +31,7 @@ DarkModeExcludeList:
   - target: RetroBar.exe
   - target: ShareX.exe
   - target: SourceGit.exe
+  - target: SmartContextMenu.exe
 ```
 <!-- DARK_MODE_LIST_END -->
 
@@ -51,14 +52,3 @@ ShareX.exe
 SourceGit.exe
 ```
 <!-- PROCESS_LIST_END -->
-
----
-
-## Past Conflicts (Now Resolved)
-
-Applications that previously conflicted with Win32 Moderniser and have since been resolved:
-
-<!-- RESOLVED_TABLE_START -->
-| Application Name | Exe Name | Reason |
-| --- | --- | --- |
-<!-- RESOLVED_TABLE_END -->
