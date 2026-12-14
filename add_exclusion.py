@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date
 import re
 import subprocess
 import sys
@@ -30,6 +31,15 @@ def prompt_required(label: str) -> str:
         if value:
             return value
         print("Value cannot be empty. Please try again.")
+
+
+def prompt_with_default(label: str, default_value: str) -> str:
+    try:
+        value = input(f"{label} (default: {default_value}): ").strip()
+    except EOFError:
+        print("\nAborted.", file=sys.stderr)
+        sys.exit(1)
+    return value if value else default_value
 
 
 def escape_markdown_cell(text: str) -> str:
@@ -91,6 +101,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--app", dest="app_name", help="Application name")
     parser.add_argument("--exe", dest="exe_name", help="Executable name (e.g. App.exe)")
     parser.add_argument("--reason", help="Reason for excluding the app")
+    parser.add_argument("--last-checked", dest="last_checked", help="Date last checked (default: today YYYY-MM-DD)")
+    parser.add_argument("--mod-version", dest="mod_version", help="Last tested on mod version")
     parser.add_argument(
         "--list",
         dest="target_list",
@@ -109,7 +121,23 @@ def main() -> int:
 
     args = parse_args()
 
-    # 1. Gather inputs in order: app name, exe name, reason (+ optional list choice)
+    # 1. Read README.md first so we can infer the latest mod version as a default
+    content = README_PATH.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+    table_block = extract_block(content, TABLE_START, TABLE_END)
+    table_lines = [line for line in table_block.split("\n") if line.strip()]
+
+    default_mod_version = "TBD"
+    last_col_pattern = re.compile(r"\|\s*([^|]+?)\s*\|$")
+    for line in reversed(table_lines[2:]):
+        match = last_col_pattern.search(line)
+        if match:
+            ver = match.group(1).strip()
+            if ver and ver.lower() != "tbd":
+                default_mod_version = ver
+                break
+
+    # 2. Gather inputs in order: app name, exe name, reason, last checked, mod version (+ list choice)
     app_name = args.app_name.strip() if args.app_name and args.app_name.strip() else prompt_required("Application name")
     exe_name = (
         args.exe_name.strip()
@@ -117,6 +145,18 @@ def main() -> int:
         else prompt_required("Exe name (e.g. App.exe)")
     )
     reason = args.reason.strip() if args.reason and args.reason.strip() else prompt_required("Reason")
+
+    today = date.today().isoformat()
+    last_checked = (
+        args.last_checked.strip()
+        if args.last_checked and args.last_checked.strip()
+        else prompt_with_default("Last checked", today)
+    )
+    mod_version = (
+        args.mod_version.strip()
+        if args.mod_version and args.mod_version.strip()
+        else prompt_with_default("Last tested on mod version", default_mod_version)
+    )
 
     list_mode: str | None = None
     if args.target_list:
@@ -137,17 +177,13 @@ def main() -> int:
     add_to_dark = list_mode in ("both", "dark")
     add_to_proc = list_mode in ("both", "process")
 
-    # 2. Read README.md and normalize to LF
-    content = README_PATH.read_text(encoding="utf-8").replace("\r\n", "\n")
-
     # 3. Update table section
-    table_block = extract_block(content, TABLE_START, TABLE_END)
-    table_lines = [line for line in table_block.split("\n") if line.strip()]
-
     safe_app = escape_markdown_cell(app_name)
     safe_exe = escape_markdown_cell(exe_name)
     safe_reason = escape_markdown_cell(reason)
-    new_row = f"| {safe_app} | `{safe_exe}` | {safe_reason} |"
+    safe_last_checked = escape_markdown_cell(last_checked)
+    safe_mod_version = escape_markdown_cell(mod_version)
+    new_row = f"| {safe_app} | `{safe_exe}` | {safe_reason} | {safe_last_checked} | {safe_mod_version} |"
 
     updated_existing = False
     row_pattern = re.compile(r"^\|\s*(?:\\.|[^|])*?\s*\|\s*`?([^`|]+?)`?\s*\|")

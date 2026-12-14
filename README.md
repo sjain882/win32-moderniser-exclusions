@@ -5,15 +5,15 @@ A curated list of applications and executables recommended to exclude from the *
 ## Excluded Applications
 
 <!-- TABLE_START -->
-| Application Name | Exe Name | Reason |
-| --- | --- | --- |
-| Directory Opus | `DOpus.exe` | TBD |
-| Windhawk | `windhawk.exe` | TBD |
-| Telegram | `Telegram.exe` | TBD |
-| RetroBar | `RetroBar.exe` | TBD |
-| SmartContextMenu | `SmartContextMenu.exe` | TBD |
-| ShareX | `ShareX.exe` | TBD |
-| SourceGit | `SourceGit.exe` | TBD |
+| Application Name | Exe Name | Reason | Last Checked | Last Tested on Mod Version |
+| --- | --- | --- | --- | --- |
+| Directory Opus | `DOpus.exe` | TBD | TBD | TBD |
+| Windhawk | `windhawk.exe` | TBD | TBD | TBD |
+| Telegram | `Telegram.exe` | TBD | TBD | TBD |
+| RetroBar | `RetroBar.exe` | TBD | TBD | TBD |
+| SmartContextMenu | `SmartContextMenu.exe` | TBD | TBD | TBD |
+| ShareX | `ShareX.exe` | TBD | TBD | TBD |
+| SourceGit | `SourceGit.exe` | TBD | TBD | TBD |
 <!-- TABLE_END -->
 
 ---

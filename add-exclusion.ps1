@@ -3,6 +3,8 @@ param(
     [string]$AppName,
     [string]$ExeName,
     [string]$Reason,
+    [string]$LastChecked,
+    [string]$ModVersion,
     [ValidateSet("both", "dark", "process", "b", "d", "p", "")]
     [string]$TargetList = "",
     [switch]$NoPush,
@@ -32,6 +34,18 @@ function Prompt-Required {
         }
         Write-Host "Value cannot be empty. Please try again." -ForegroundColor Yellow
     }
+}
+
+function Prompt-WithDefault {
+    param(
+        [string]$Label,
+        [string]$DefaultValue
+    )
+    $value = Read-Host "$Label (default: $DefaultValue)"
+    if ($null -eq $value -or [string]::IsNullOrWhiteSpace($value)) {
+        return $DefaultValue
+    }
+    return $value.Trim()
 }
 
 function Escape-MarkdownCell {
@@ -85,7 +99,30 @@ function Extract-Block {
     return $match.Groups[1].Value
 }
 
-# 1. Gather inputs in order: app name, exe name, reason (+ optional list choice)
+# 1. Read README.md first so we can infer the latest mod version as a default
+$rawContent = [System.IO.File]::ReadAllText($ReadmePath, [System.Text.UTF8Encoding]::new($false))
+$content = $rawContent -replace "`r`n", "`n"
+
+$tableBlock = Extract-Block -Content $content -StartMarker "<!-- TABLE_START -->" -EndMarker "<!-- TABLE_END -->"
+$tableLines = [System.Collections.Generic.List[string]]::new()
+foreach ($line in ($tableBlock -split "`n")) {
+    if (-not [string]::IsNullOrWhiteSpace($line)) {
+        $tableLines.Add($line)
+    }
+}
+
+$defaultModVersion = "TBD"
+for ($i = $tableLines.Count - 1; $i -ge 2; $i--) {
+    if ($tableLines[$i] -match "\|\s*([^|]+?)\s*\|$") {
+        $ver = $Matches[1].Trim()
+        if (-not [string]::IsNullOrWhiteSpace($ver) -and -not $ver.Equals("TBD", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $defaultModVersion = $ver
+            break
+        }
+    }
+}
+
+# 2. Gather inputs in order: app name, exe name, reason, last checked, mod version (+ list choice)
 if ([string]::IsNullOrWhiteSpace($AppName)) {
     $AppName = Prompt-Required "Application name"
 } else {
@@ -104,6 +141,19 @@ if ([string]::IsNullOrWhiteSpace($Reason)) {
     $Reason = $Reason.Trim()
 }
 
+$today = (Get-Date).ToString("yyyy-MM-dd")
+if ([string]::IsNullOrWhiteSpace($LastChecked)) {
+    $LastChecked = Prompt-WithDefault -Label "Last checked" -DefaultValue $today
+} else {
+    $LastChecked = $LastChecked.Trim()
+}
+
+if ([string]::IsNullOrWhiteSpace($ModVersion)) {
+    $ModVersion = Prompt-WithDefault -Label "Last tested on mod version" -DefaultValue $defaultModVersion
+} else {
+    $ModVersion = $ModVersion.Trim()
+}
+
 $listMode = $null
 if (-not [string]::IsNullOrWhiteSpace($TargetList)) {
     $listMode = Normalize-ListChoice $TargetList
@@ -120,23 +170,13 @@ if (-not [string]::IsNullOrWhiteSpace($TargetList)) {
 $addToDarkMode = ($listMode -eq "both" -or $listMode -eq "dark")
 $addToProcess  = ($listMode -eq "both" -or $listMode -eq "process")
 
-# 2. Read README.md and normalize line endings to LF
-$rawContent = [System.IO.File]::ReadAllText($ReadmePath, [System.Text.UTF8Encoding]::new($false))
-$content = $rawContent -replace "`r`n", "`n"
-
 # 3. Update table section
-$tableBlock = Extract-Block -Content $content -StartMarker "<!-- TABLE_START -->" -EndMarker "<!-- TABLE_END -->"
-$tableLines = [System.Collections.Generic.List[string]]::new()
-foreach ($line in ($tableBlock -split "`n")) {
-    if (-not [string]::IsNullOrWhiteSpace($line)) {
-        $tableLines.Add($line)
-    }
-}
-
-$safeApp    = Escape-MarkdownCell $AppName
-$safeExe    = Escape-MarkdownCell $ExeName
-$safeReason = Escape-MarkdownCell $Reason
-$newRow     = "| $safeApp | ``$safeExe`` | $safeReason |"
+$safeApp         = Escape-MarkdownCell $AppName
+$safeExe         = Escape-MarkdownCell $ExeName
+$safeReason      = Escape-MarkdownCell $Reason
+$safeLastChecked = Escape-MarkdownCell $LastChecked
+$safeModVersion  = Escape-MarkdownCell $ModVersion
+$newRow          = "| $safeApp | ``$safeExe`` | $safeReason | $safeLastChecked | $safeModVersion |"
 
 $updatedExisting = $false
 for ($i = 2; $i -lt $tableLines.Count; $i++) {
