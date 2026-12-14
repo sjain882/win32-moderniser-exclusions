@@ -71,6 +71,6 @@ Applications that previously had issues with Win32 Moderniser and have since bee
 <!-- RESOLVED_TABLE_START -->
 | Application Name | Exe Name | Reason |
 | --- | --- | --- |
-| RetroBar | `RetroBar.exe` | Right click context menu on the taskbar showed white on white text in dark theme. |
+| RetroBar | `RetroBar.exe` | Right click context menu on the taskbar showed white on white text in dark theme. Unreadable properties window |
 | Telegram | `Telegram.exe` | Invisible text in dark mode |
 <!-- RESOLVED_TABLE_END -->
