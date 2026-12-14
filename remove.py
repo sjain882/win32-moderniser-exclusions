@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Interactive helper to remove an exclusion from README.md after exact-matching all 5 columns, optionally archive it to Past Conflicts (Now Resolved), and push."""
+"""Interactive helper to remove an exclusion from README.md by exe name (including .exe), optionally archive it to Past Conflicts (Now Resolved), and push."""
 
 from __future__ import annotations
 
 import argparse
-from datetime import date
 import re
 import subprocess
 import sys
@@ -23,25 +22,24 @@ RESOLVED_START = "<!-- RESOLVED_TABLE_START -->"
 RESOLVED_END = "<!-- RESOLVED_TABLE_END -->"
 
 
-def prompt_required(label: str) -> str:
+def is_valid_exe_name(value: str) -> bool:
+    return len(value) > 4 and value.lower().endswith(".exe")
+
+
+def prompt_exe_name() -> str:
     while True:
         try:
-            value = input(f"{label}: ").strip()
+            value = input("Exe name (must include .exe): ").strip()
         except EOFError:
             print("\nAborted.", file=sys.stderr)
             sys.exit(1)
-        if value:
-            return value
-        print("Value is required and cannot be empty. Please try again.")
-
-
-def prompt_with_default(label: str, default_value: str) -> str:
-    try:
-        value = input(f"{label} (default: {default_value}): ").strip()
-    except EOFError:
-        print("\nAborted.", file=sys.stderr)
-        sys.exit(1)
-    return value if value else default_value
+        if not value:
+            print("Exe name cannot be empty. Please try again.")
+            continue
+        if not is_valid_exe_name(value):
+            print("Exe name must include '.exe' at the end (e.g. App.exe). Please try again.")
+            continue
+        return value
 
 
 def escape_markdown_cell(text: str) -> str:
@@ -87,7 +85,7 @@ def parse_markdown_row(row: str) -> dict[str, str] | None:
         return None
     inner = trimmed[1:-1]
     parts = re.split(r"(?<!\\)\|", inner)
-    if len(parts) != 5:
+    if len(parts) < 3:
         return None
     cells = [part.strip().replace(r"\|", "|") for part in parts]
     exe_cell = cells[1]
@@ -97,8 +95,6 @@ def parse_markdown_row(row: str) -> dict[str, str] | None:
         "app_name": cells[0],
         "exe_name": exe_cell,
         "reason": cells[2],
-        "last_checked": cells[3],
-        "mod_version": cells[4],
     }
 
 
@@ -117,13 +113,10 @@ def run_git(*args: str, capture: bool = False) -> subprocess.CompletedProcess[st
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Remove an exclusion entry from README.md (requires all 5 column values to match), commit, and push."
+        description="Remove an exclusion entry from README.md by exe name (must include .exe), commit, and push."
     )
-    parser.add_argument("--app", dest="app_name", help="Exact Application name")
-    parser.add_argument("--exe", dest="exe_name", help="Exact Executable name (e.g. App.exe)")
-    parser.add_argument("--reason", help="Exact Reason")
-    parser.add_argument("--last-checked", dest="last_checked", help="Exact Last checked value (default: today YYYY-MM-DD)")
-    parser.add_argument("--mod-version", dest="mod_version", help="Exact Last tested on mod version value")
+    parser.add_argument("exe_pos", nargs="?", help="Executable name including .exe (e.g. App.exe)")
+    parser.add_argument("--exe", dest="exe_flag", help="Executable name including .exe (e.g. App.exe)")
     parser.add_argument(
         "--archive",
         choices=["yes", "no", "y", "n"],
@@ -141,69 +134,42 @@ def main() -> int:
 
     args = parse_args()
 
-    # 1. Require all 5 values (Last checked defaults to today)
-    app_name = args.app_name.strip() if args.app_name and args.app_name.strip() else prompt_required("Application name")
-    exe_name = (
-        args.exe_name.strip()
-        if args.exe_name and args.exe_name.strip()
-        else prompt_required("Exe name (e.g. App.exe)")
-    )
-    reason = args.reason.strip() if args.reason and args.reason.strip() else prompt_required("Reason")
-
-    today = date.today().isoformat()
-    last_checked = (
-        args.last_checked.strip()
-        if args.last_checked and args.last_checked.strip()
-        else prompt_with_default("Last checked", today)
-    )
-    mod_version = (
-        args.mod_version.strip()
-        if args.mod_version and args.mod_version.strip()
-        else prompt_required("Last tested on mod version")
-    )
+    # 1. Require exe name including .exe at the end
+    raw_exe = args.exe_flag or args.exe_pos
+    if raw_exe and raw_exe.strip():
+        exe_name = raw_exe.strip()
+        if not is_valid_exe_name(exe_name):
+            print("Error: Exe name must include '.exe' at the end (e.g. App.exe).", file=sys.stderr)
+            return 1
+    else:
+        exe_name = prompt_exe_name()
 
     # 2. Read README.md and normalize to LF
     content = README_PATH.read_text(encoding="utf-8").replace("\r\n", "\n")
 
-    # 3. Verify an exact match across all 5 table columns
+    # 3. Locate matching row by exe name
     table_block = extract_block(content, TABLE_START, TABLE_END)
     table_lines = [line for line in table_block.split("\n") if line.strip()]
 
     match_idx = -1
-    near_match_mismatches: list[str] | None = None
+    matched_row: dict[str, str] | None = None
 
     for idx in range(2, len(table_lines)):
         parsed = parse_markdown_row(table_lines[idx])
         if parsed is None:
             continue
-
-        mismatches: list[str] = []
-        if parsed["app_name"] != app_name:
-            mismatches.append("Application name")
-        if parsed["exe_name"] != exe_name:
-            mismatches.append("Exe name")
-        if parsed["reason"] != reason:
-            mismatches.append("Reason")
-        if parsed["last_checked"] != last_checked:
-            mismatches.append("Last checked")
-        if parsed["mod_version"] != mod_version:
-            mismatches.append("Last tested on mod version")
-
-        if not mismatches:
+        if parsed["exe_name"].lower() == exe_name.lower():
             match_idx = idx
+            matched_row = parsed
             break
 
-        if parsed["exe_name"].lower() == exe_name.lower():
-            near_match_mismatches = mismatches
-
-    if match_idx < 0:
-        print("\nRemoval aborted: no table row matched all 5 values exactly.", file=sys.stderr)
-        if near_match_mismatches is not None:
-            print(
-                f"A row for '{exe_name}' exists, but these field(s) did not match: {', '.join(near_match_mismatches)}",
-                file=sys.stderr,
-            )
+    if match_idx < 0 or matched_row is None:
+        print(f"\nNo exclusion found for '{exe_name}' in README.md.", file=sys.stderr)
         return 1
+
+    app_name = matched_row["app_name"]
+    canonical_exe = matched_row["exe_name"]
+    reason = matched_row["reason"]
 
     # Ask whether to move the removed entry into Past Conflicts (Now Resolved)
     move_to_resolved: bool | None = None
@@ -212,7 +178,9 @@ def main() -> int:
     else:
         while move_to_resolved is None:
             try:
-                raw_choice = input("Move to 'Past Conflicts (Now Resolved)'? [Y/n] (default: Y): ")
+                raw_choice = input(
+                    f"Move '{app_name}' ({canonical_exe}) to 'Past Conflicts (Now Resolved)'? [Y/n] (default: Y): "
+                )
             except EOFError:
                 print("\nAborted.", file=sys.stderr)
                 return 1
@@ -231,7 +199,7 @@ def main() -> int:
     removed_from_dark = False
     for line in dark_block.split("\n"):
         match = target_pattern.match(line)
-        if match and match.group(1).strip().lower() == exe_name.lower():
+        if match and match.group(1).strip().lower() == canonical_exe.lower():
             removed_from_dark = True
             continue
         new_dark_lines.append(line)
@@ -244,7 +212,7 @@ def main() -> int:
     removed_from_proc = False
     for line in proc_block.split("\n"):
         trimmed = line.strip()
-        if not trimmed.startswith("```") and trimmed.lower() == exe_name.lower():
+        if not trimmed.startswith("```") and trimmed.lower() == canonical_exe.lower():
             removed_from_proc = True
             continue
         new_proc_lines.append(line)
@@ -257,7 +225,7 @@ def main() -> int:
         resolved_lines = [line for line in resolved_block.split("\n") if line.strip()]
 
         safe_app = escape_markdown_cell(app_name)
-        safe_exe = escape_markdown_cell(exe_name)
+        safe_exe = escape_markdown_cell(canonical_exe)
         safe_reason = escape_markdown_cell(reason)
         resolved_row = f"| {safe_app} | `{safe_exe}` | {safe_reason} |"
 
@@ -265,7 +233,7 @@ def main() -> int:
         row_pattern = re.compile(r"^\|\s*(?:\\.|[^|])*?\s*\|\s*`?([^`|]+?)`?\s*\|")
         for idx in range(2, len(resolved_lines)):
             match = row_pattern.match(resolved_lines[idx])
-            if match and match.group(1).strip().lower() == exe_name.lower():
+            if match and match.group(1).strip().lower() == canonical_exe.lower():
                 resolved_lines[idx] = resolved_row
                 updated_resolved = True
                 break
@@ -287,11 +255,11 @@ def main() -> int:
 
     if move_to_resolved:
         print(
-            f"\nRemoved '{app_name}' ({exe_name}) from: {', '.join(removed_sections)}, "
+            f"\nRemoved '{app_name}' ({canonical_exe}) from: {', '.join(removed_sections)}, "
             "and moved to Past Conflicts (Now Resolved)."
         )
     else:
-        print(f"\nRemoved '{app_name}' ({exe_name}) from: {', '.join(removed_sections)}.")
+        print(f"\nRemoved '{app_name}' ({canonical_exe}) from: {', '.join(removed_sections)}.")
 
     if args.no_commit:
         print("Skipping git commit and push (--no-commit).")
@@ -304,9 +272,9 @@ def main() -> int:
         return 0
 
     commit_msg = (
-        f"Mark {app_name} ({exe_name}) as resolved"
+        f"Mark {app_name} ({canonical_exe}) as resolved"
         if move_to_resolved
-        else f"Remove {app_name} ({exe_name}) from exclusions"
+        else f"Remove {app_name} ({canonical_exe}) from exclusions"
     )
 
     run_git("add", "--", "README.md")

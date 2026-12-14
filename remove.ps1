@@ -1,10 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$AppName,
+    [Parameter(Position = 0)]
     [string]$ExeName,
-    [string]$Reason,
-    [string]$LastChecked,
-    [string]$ModVersion,
     [ValidateSet("yes", "no", "y", "n", "")]
     [string]$Archive = "",
     [switch]$NoPush,
@@ -22,30 +19,22 @@ if (-not (Test-Path -LiteralPath $ReadmePath)) {
     exit 1
 }
 
-function Prompt-Required {
-    param([string]$Label)
+function Prompt-ExeName {
     while ($true) {
-        $value = Read-Host $Label
+        $value = Read-Host "Exe name (must include .exe)"
         if ($null -ne $value) {
             $value = $value.Trim()
         }
-        if (-not [string]::IsNullOrWhiteSpace($value)) {
-            return $value
+        if ([string]::IsNullOrWhiteSpace($value)) {
+            Write-Host "Exe name cannot be empty. Please try again." -ForegroundColor Yellow
+            continue
         }
-        Write-Host "Value is required and cannot be empty. Please try again." -ForegroundColor Yellow
+        if (-not $value.EndsWith(".exe", [System.StringComparison]::OrdinalIgnoreCase) -or $value.Length -le 4) {
+            Write-Host "Exe name must include '.exe' at the end (e.g. App.exe). Please try again." -ForegroundColor Yellow
+            continue
+        }
+        return $value
     }
-}
-
-function Prompt-WithDefault {
-    param(
-        [string]$Label,
-        [string]$DefaultValue
-    )
-    $value = Read-Host "$Label (default: $DefaultValue)"
-    if ($null -eq $value -or [string]::IsNullOrWhiteSpace($value)) {
-        return $DefaultValue
-    }
-    return $value.Trim()
 }
 
 function Escape-MarkdownCell {
@@ -93,7 +82,7 @@ function Parse-MarkdownRow {
     }
     $inner = $trimmed.Substring(1, $trimmed.Length - 2)
     $parts = [regex]::Split($inner, "(?<!\\)\|")
-    if ($parts.Count -ne 5) {
+    if ($parts.Count -lt 3) {
         return $null
     }
     $cells = @()
@@ -105,11 +94,9 @@ function Parse-MarkdownRow {
         $exeCell = $exeCell.Substring(1, $exeCell.Length - 2).Trim()
     }
     return [pscustomobject]@{
-        AppName     = $cells[0]
-        ExeName     = $exeCell
-        Reason      = $cells[2]
-        LastChecked = $cells[3]
-        ModVersion  = $cells[4]
+        AppName = $cells[0]
+        ExeName = $exeCell
+        Reason  = $cells[2]
     }
 }
 
@@ -125,43 +112,22 @@ function Normalize-YesNo {
     }
 }
 
-# 1. Require all 5 values (Last checked defaults to today)
-if ([string]::IsNullOrWhiteSpace($AppName)) {
-    $AppName = Prompt-Required "Application name"
-} else {
-    $AppName = $AppName.Trim()
-}
-
+# 1. Require exe name including .exe at the end
 if ([string]::IsNullOrWhiteSpace($ExeName)) {
-    $ExeName = Prompt-Required "Exe name (e.g. App.exe)"
+    $ExeName = Prompt-ExeName
 } else {
     $ExeName = $ExeName.Trim()
-}
-
-if ([string]::IsNullOrWhiteSpace($Reason)) {
-    $Reason = Prompt-Required "Reason"
-} else {
-    $Reason = $Reason.Trim()
-}
-
-$today = (Get-Date).ToString("yyyy-MM-dd")
-if ([string]::IsNullOrWhiteSpace($LastChecked)) {
-    $LastChecked = Prompt-WithDefault -Label "Last checked" -DefaultValue $today
-} else {
-    $LastChecked = $LastChecked.Trim()
-}
-
-if ([string]::IsNullOrWhiteSpace($ModVersion)) {
-    $ModVersion = Prompt-Required "Last tested on mod version"
-} else {
-    $ModVersion = $ModVersion.Trim()
+    if (-not $ExeName.EndsWith(".exe", [System.StringComparison]::OrdinalIgnoreCase) -or $ExeName.Length -le 4) {
+        Write-Host "Error: Exe name must include '.exe' at the end (e.g. App.exe)." -ForegroundColor Red
+        exit 1
+    }
 }
 
 # 2. Read README.md and normalize line endings to LF
 $rawContent = [System.IO.File]::ReadAllText($ReadmePath, [System.Text.UTF8Encoding]::new($false))
 $content = $rawContent -replace "`r`n", "`n"
 
-# 3. Verify an exact match across all 5 table columns
+# 3. Locate matching row by exe name
 $tableBlock = Extract-Block -Content $content -StartMarker "<!-- TABLE_START -->" -EndMarker "<!-- TABLE_END -->"
 $tableLines = [System.Collections.Generic.List[string]]::new()
 foreach ($line in ($tableBlock -split "`n")) {
@@ -171,39 +137,29 @@ foreach ($line in ($tableBlock -split "`n")) {
 }
 
 $matchIndex = -1
-$nearMatchMismatches = $null
+$matchedRow = $null
 
 for ($i = 2; $i -lt $tableLines.Count; $i++) {
     $parsed = Parse-MarkdownRow $tableLines[$i]
     if ($null -eq $parsed) {
         continue
     }
-
-    $mismatches = @()
-    if (-not $parsed.AppName.Equals($AppName, [System.StringComparison]::Ordinal))         { $mismatches += "Application name" }
-    if (-not $parsed.ExeName.Equals($ExeName, [System.StringComparison]::Ordinal))         { $mismatches += "Exe name" }
-    if (-not $parsed.Reason.Equals($Reason, [System.StringComparison]::Ordinal))           { $mismatches += "Reason" }
-    if (-not $parsed.LastChecked.Equals($LastChecked, [System.StringComparison]::Ordinal)) { $mismatches += "Last checked" }
-    if (-not $parsed.ModVersion.Equals($ModVersion, [System.StringComparison]::Ordinal))   { $mismatches += "Last tested on mod version" }
-
-    if ($mismatches.Count -eq 0) {
-        $matchIndex = $i
-        break
-    }
-
     if ($parsed.ExeName.Equals($ExeName, [System.StringComparison]::OrdinalIgnoreCase)) {
-        $nearMatchMismatches = $mismatches
+        $matchIndex = $i
+        $matchedRow = $parsed
+        break
     }
 }
 
 if ($matchIndex -lt 0) {
     Write-Host ""
-    Write-Host "Removal aborted: no table row matched all 5 values exactly." -ForegroundColor Red
-    if ($null -ne $nearMatchMismatches) {
-        Write-Host ("A row for '{0}' exists, but these field(s) did not match: {1}" -f $ExeName, ($nearMatchMismatches -join ", ")) -ForegroundColor Yellow
-    }
+    Write-Host "No exclusion found for '$ExeName' in README.md." -ForegroundColor Red
     exit 1
 }
+
+$appName = $matchedRow.AppName
+$canonicalExe = $matchedRow.ExeName
+$reason = $matchedRow.Reason
 
 # Ask whether to move the removed entry into Past Conflicts (Now Resolved)
 $moveToResolved = $null
@@ -211,7 +167,7 @@ if (-not [string]::IsNullOrWhiteSpace($Archive)) {
     $moveToResolved = Normalize-YesNo $Archive
 } else {
     while ($null -eq $moveToResolved) {
-        $rawChoice = Read-Host "Move to 'Past Conflicts (Now Resolved)'? [Y/n] (default: Y)"
+        $rawChoice = Read-Host "Move '$appName' ($canonicalExe) to 'Past Conflicts (Now Resolved)'? [Y/n] (default: Y)"
         $moveToResolved = Normalize-YesNo $rawChoice
         if ($null -eq $moveToResolved) {
             Write-Host "Please enter Y or N (or press Enter for Yes)." -ForegroundColor Yellow
@@ -231,7 +187,7 @@ $darkBlock = Extract-Block -Content $content -StartMarker "<!-- DARK_MODE_LIST_S
 $darkLines = [System.Collections.Generic.List[string]]::new()
 $removedFromDark = $false
 foreach ($line in ($darkBlock -split "`n")) {
-    if ($line -match "^\s*-\s*target:\s*(.+?)\s*$" -and $Matches[1].Trim().Equals($ExeName, [System.StringComparison]::OrdinalIgnoreCase)) {
+    if ($line -match "^\s*-\s*target:\s*(.+?)\s*$" -and $Matches[1].Trim().Equals($canonicalExe, [System.StringComparison]::OrdinalIgnoreCase)) {
         $removedFromDark = $true
         continue
     }
@@ -250,7 +206,7 @@ $procLines = [System.Collections.Generic.List[string]]::new()
 $removedFromProc = $false
 foreach ($line in ($procBlock -split "`n")) {
     $trimmed = $line.Trim()
-    if ($trimmed -notlike '```*' -and $trimmed.Equals($ExeName, [System.StringComparison]::OrdinalIgnoreCase)) {
+    if ($trimmed -notlike '```*' -and $trimmed.Equals($canonicalExe, [System.StringComparison]::OrdinalIgnoreCase)) {
         $removedFromProc = $true
         continue
     }
@@ -273,15 +229,15 @@ if ($moveToResolved) {
         }
     }
 
-    $safeApp    = Escape-MarkdownCell $AppName
-    $safeExe    = Escape-MarkdownCell $ExeName
-    $safeReason = Escape-MarkdownCell $Reason
+    $safeApp    = Escape-MarkdownCell $appName
+    $safeExe    = Escape-MarkdownCell $canonicalExe
+    $safeReason = Escape-MarkdownCell $reason
     $resolvedRow = "| $safeApp | ``$safeExe`` | $safeReason |"
 
     $updatedResolved = $false
     for ($i = 2; $i -lt $resolvedLines.Count; $i++) {
         if ($resolvedLines[$i] -match "^\|\s*(?:\\.|[^|])*?\s*\|\s*``?([^``|]+?)``?\s*\|") {
-            if ($Matches[1].Trim().Equals($ExeName, [System.StringComparison]::OrdinalIgnoreCase)) {
+            if ($Matches[1].Trim().Equals($canonicalExe, [System.StringComparison]::OrdinalIgnoreCase)) {
                 $resolvedLines[$i] = $resolvedRow
                 $updatedResolved = $true
                 break
@@ -308,9 +264,9 @@ if ($removedFromProc) { $removedSections += "Custom Process Exclusion List" }
 
 Write-Host ""
 if ($moveToResolved) {
-    Write-Host ("Removed '{0}' ({1}) from: {2}, and moved to Past Conflicts (Now Resolved)." -f $AppName, $ExeName, ($removedSections -join ", ")) -ForegroundColor Green
+    Write-Host ("Removed '{0}' ({1}) from: {2}, and moved to Past Conflicts (Now Resolved)." -f $appName, $canonicalExe, ($removedSections -join ", ")) -ForegroundColor Green
 } else {
-    Write-Host ("Removed '{0}' ({1}) from: {2}." -f $AppName, $ExeName, ($removedSections -join ", ")) -ForegroundColor Green
+    Write-Host ("Removed '{0}' ({1}) from: {2}." -f $appName, $canonicalExe, ($removedSections -join ", ")) -ForegroundColor Green
 }
 
 if ($NoCommit) {
@@ -338,9 +294,9 @@ if ([string]::IsNullOrWhiteSpace(($status -join ""))) {
 }
 
 $commitMsg = if ($moveToResolved) {
-    "Mark $AppName ($ExeName) as resolved"
+    "Mark $appName ($canonicalExe) as resolved"
 } else {
-    "Remove $AppName ($ExeName) from exclusions"
+    "Remove $appName ($canonicalExe) from exclusions"
 }
 
 Invoke-Git @("add", "--", "README.md")
