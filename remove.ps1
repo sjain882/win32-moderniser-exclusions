@@ -2,8 +2,6 @@
 param(
     [Parameter(Position = 0)]
     [string]$ExeName,
-    [ValidateSet("yes", "no", "y", "n", "")]
-    [string]$Archive = "",
     [switch]$NoPush,
     [switch]$NoCommit
 )
@@ -21,7 +19,7 @@ if (-not (Test-Path -LiteralPath $ReadmePath)) {
 
 function Prompt-ExeName {
     while ($true) {
-        $value = Read-Host "Exe name (must include .exe)"
+        $value = Read-Host "Exe name to remove (must include .exe)"
         if ($null -ne $value) {
             $value = $value.Trim()
         }
@@ -35,12 +33,6 @@ function Prompt-ExeName {
         }
         return $value
     }
-}
-
-function Escape-MarkdownCell {
-    param([string]$Text)
-    $clean = ($Text -replace "[\r\n]+", " ").Trim()
-    return ($clean -replace "\|", "\|")
 }
 
 function Extract-Block {
@@ -100,18 +92,6 @@ function Parse-MarkdownRow {
     }
 }
 
-function Normalize-YesNo {
-    param([string]$Choice)
-    switch ($Choice.Trim().ToLowerInvariant()) {
-        ""    { return $true }
-        "y"   { return $true }
-        "yes" { return $true }
-        "n"   { return $false }
-        "no"  { return $false }
-        default { return $null }
-    }
-}
-
 # 1. Require exe name including .exe at the end
 if ([string]::IsNullOrWhiteSpace($ExeName)) {
     $ExeName = Prompt-ExeName
@@ -159,21 +139,6 @@ if ($matchIndex -lt 0) {
 
 $appName = $matchedRow.AppName
 $canonicalExe = $matchedRow.ExeName
-$reason = $matchedRow.Reason
-
-# Ask whether to move the removed entry into Past Conflicts (Now Resolved)
-$moveToResolved = $null
-if (-not [string]::IsNullOrWhiteSpace($Archive)) {
-    $moveToResolved = Normalize-YesNo $Archive
-} else {
-    while ($null -eq $moveToResolved) {
-        $rawChoice = Read-Host "Move '$appName' ($canonicalExe) to 'Past Conflicts (Now Resolved)'? [Y/n] (default: Y)"
-        $moveToResolved = Normalize-YesNo $rawChoice
-        if ($null -eq $moveToResolved) {
-            Write-Host "Please enter Y or N (or press Enter for Yes)." -ForegroundColor Yellow
-        }
-    }
-}
 
 # Remove matched table row
 $tableLines.RemoveAt($matchIndex)
@@ -219,43 +184,7 @@ if ($removedFromProc) {
         -NewInner ($procLines -join "`n")
 }
 
-# 6. Optionally add to Past Conflicts (Now Resolved)
-if ($moveToResolved) {
-    $resolvedBlock = Extract-Block -Content $content -StartMarker "<!-- RESOLVED_TABLE_START -->" -EndMarker "<!-- RESOLVED_TABLE_END -->"
-    $resolvedLines = [System.Collections.Generic.List[string]]::new()
-    foreach ($line in ($resolvedBlock -split "`n")) {
-        if (-not [string]::IsNullOrWhiteSpace($line)) {
-            $resolvedLines.Add($line)
-        }
-    }
-
-    $safeApp    = Escape-MarkdownCell $appName
-    $safeExe    = Escape-MarkdownCell $canonicalExe
-    $safeReason = Escape-MarkdownCell $reason
-    $resolvedRow = "| $safeApp | ``$safeExe`` | $safeReason |"
-
-    $updatedResolved = $false
-    for ($i = 2; $i -lt $resolvedLines.Count; $i++) {
-        if ($resolvedLines[$i] -match "^\|\s*(?:\\.|[^|])*?\s*\|\s*``?([^``|]+?)``?\s*\|") {
-            if ($Matches[1].Trim().Equals($canonicalExe, [System.StringComparison]::OrdinalIgnoreCase)) {
-                $resolvedLines[$i] = $resolvedRow
-                $updatedResolved = $true
-                break
-            }
-        }
-    }
-
-    if (-not $updatedResolved) {
-        $resolvedLines.Add($resolvedRow)
-    }
-
-    $content = Update-Block -Content $content `
-        -StartMarker "<!-- RESOLVED_TABLE_START -->" `
-        -EndMarker "<!-- RESOLVED_TABLE_END -->" `
-        -NewInner ($resolvedLines -join "`n")
-}
-
-# 7. Write updated README.md (UTF-8 without BOM)
+# 6. Write updated README.md (UTF-8 without BOM)
 [System.IO.File]::WriteAllText($ReadmePath, $content, [System.Text.UTF8Encoding]::new($false))
 
 $removedSections = @("table")
@@ -263,18 +192,14 @@ if ($removedFromDark) { $removedSections += "DarkModeExcludeList" }
 if ($removedFromProc) { $removedSections += "Custom Process Exclusion List" }
 
 Write-Host ""
-if ($moveToResolved) {
-    Write-Host ("Removed '{0}' ({1}) from: {2}, and moved to Past Conflicts (Now Resolved)." -f $appName, $canonicalExe, ($removedSections -join ", ")) -ForegroundColor Green
-} else {
-    Write-Host ("Removed '{0}' ({1}) from: {2}." -f $appName, $canonicalExe, ($removedSections -join ", ")) -ForegroundColor Green
-}
+Write-Host ("Removed '{0}' ({1}) from: {2}." -f $appName, $canonicalExe, ($removedSections -join ", ")) -ForegroundColor Green
 
 if ($NoCommit) {
     Write-Host "Skipping git commit and push (-NoCommit)." -ForegroundColor Cyan
     exit 0
 }
 
-# 8. Commit and push automatically
+# 7. Commit and push automatically
 function Invoke-Git {
     param([string[]]$GitArgs)
     & git -C $RepoDir @GitArgs
@@ -293,11 +218,7 @@ if ([string]::IsNullOrWhiteSpace(($status -join ""))) {
     exit 0
 }
 
-$commitMsg = if ($moveToResolved) {
-    "Mark $appName ($canonicalExe) as resolved"
-} else {
-    "Remove $appName ($canonicalExe) from exclusions"
-}
+$commitMsg = "Remove $appName ($canonicalExe) from exclusions"
 
 Invoke-Git @("add", "--", "README.md")
 Invoke-Git @("commit", "-m", $commitMsg)

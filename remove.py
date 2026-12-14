@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interactive helper to remove an exclusion from README.md by exe name (including .exe), optionally archive it to Past Conflicts (Now Resolved), and push."""
+"""Remove an exclusion from active lists in README.md by exe name (including .exe) and push."""
 
 from __future__ import annotations
 
@@ -18,8 +18,6 @@ DARK_START = "<!-- DARK_MODE_LIST_START -->"
 DARK_END = "<!-- DARK_MODE_LIST_END -->"
 PROC_START = "<!-- PROCESS_LIST_START -->"
 PROC_END = "<!-- PROCESS_LIST_END -->"
-RESOLVED_START = "<!-- RESOLVED_TABLE_START -->"
-RESOLVED_END = "<!-- RESOLVED_TABLE_END -->"
 
 
 def is_valid_exe_name(value: str) -> bool:
@@ -29,7 +27,7 @@ def is_valid_exe_name(value: str) -> bool:
 def prompt_exe_name() -> str:
     while True:
         try:
-            value = input("Exe name (must include .exe): ").strip()
+            value = input("Exe name to remove (must include .exe): ").strip()
         except EOFError:
             print("\nAborted.", file=sys.stderr)
             sys.exit(1)
@@ -40,22 +38,6 @@ def prompt_exe_name() -> str:
             print("Exe name must include '.exe' at the end (e.g. App.exe). Please try again.")
             continue
         return value
-
-
-def escape_markdown_cell(text: str) -> str:
-    clean = re.sub(r"[\r\n]+", " ", text).strip()
-    return clean.replace("|", r"\|")
-
-
-def normalize_yes_no(choice: str) -> bool | None:
-    mapping = {
-        "": True,
-        "y": True,
-        "yes": True,
-        "n": False,
-        "no": False,
-    }
-    return mapping.get(choice.strip().lower())
 
 
 def extract_block(content: str, start_marker: str, end_marker: str) -> str:
@@ -117,11 +99,6 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("exe_pos", nargs="?", help="Executable name including .exe (e.g. App.exe)")
     parser.add_argument("--exe", dest="exe_flag", help="Executable name including .exe (e.g. App.exe)")
-    parser.add_argument(
-        "--archive",
-        choices=["yes", "no", "y", "n"],
-        help="Move entry to 'Past Conflicts (Now Resolved)' (default: prompt)",
-    )
     parser.add_argument("--no-commit", action="store_true", help="Update README.md only; skip git commit & push")
     parser.add_argument("--no-push", action="store_true", help="Commit changes locally; skip git push")
     return parser.parse_args()
@@ -169,24 +146,6 @@ def main() -> int:
 
     app_name = matched_row["app_name"]
     canonical_exe = matched_row["exe_name"]
-    reason = matched_row["reason"]
-
-    # Ask whether to move the removed entry into Past Conflicts (Now Resolved)
-    move_to_resolved: bool | None = None
-    if args.archive is not None:
-        move_to_resolved = normalize_yes_no(args.archive)
-    else:
-        while move_to_resolved is None:
-            try:
-                raw_choice = input(
-                    f"Move '{app_name}' ({canonical_exe}) to 'Past Conflicts (Now Resolved)'? [Y/n] (default: Y): "
-                )
-            except EOFError:
-                print("\nAborted.", file=sys.stderr)
-                return 1
-            move_to_resolved = normalize_yes_no(raw_choice)
-            if move_to_resolved is None:
-                print("Please enter Y or N (or press Enter for Yes).")
 
     # Remove matched table row
     del table_lines[match_idx]
@@ -219,31 +178,7 @@ def main() -> int:
     if removed_from_proc:
         content = update_block(content, PROC_START, PROC_END, "\n".join(new_proc_lines))
 
-    # 6. Optionally add to Past Conflicts (Now Resolved)
-    if move_to_resolved:
-        resolved_block = extract_block(content, RESOLVED_START, RESOLVED_END)
-        resolved_lines = [line for line in resolved_block.split("\n") if line.strip()]
-
-        safe_app = escape_markdown_cell(app_name)
-        safe_exe = escape_markdown_cell(canonical_exe)
-        safe_reason = escape_markdown_cell(reason)
-        resolved_row = f"| {safe_app} | `{safe_exe}` | {safe_reason} |"
-
-        updated_resolved = False
-        row_pattern = re.compile(r"^\|\s*(?:\\.|[^|])*?\s*\|\s*`?([^`|]+?)`?\s*\|")
-        for idx in range(2, len(resolved_lines)):
-            match = row_pattern.match(resolved_lines[idx])
-            if match and match.group(1).strip().lower() == canonical_exe.lower():
-                resolved_lines[idx] = resolved_row
-                updated_resolved = True
-                break
-
-        if not updated_resolved:
-            resolved_lines.append(resolved_row)
-
-        content = update_block(content, RESOLVED_START, RESOLVED_END, "\n".join(resolved_lines))
-
-    # 7. Write updated README.md (UTF-8, LF)
+    # 6. Write updated README.md (UTF-8, LF)
     with README_PATH.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(content)
 
@@ -253,29 +188,19 @@ def main() -> int:
     if removed_from_proc:
         removed_sections.append("Custom Process Exclusion List")
 
-    if move_to_resolved:
-        print(
-            f"\nRemoved '{app_name}' ({canonical_exe}) from: {', '.join(removed_sections)}, "
-            "and moved to Past Conflicts (Now Resolved)."
-        )
-    else:
-        print(f"\nRemoved '{app_name}' ({canonical_exe}) from: {', '.join(removed_sections)}.")
+    print(f"\nRemoved '{app_name}' ({canonical_exe}) from: {', '.join(removed_sections)}.")
 
     if args.no_commit:
         print("Skipping git commit and push (--no-commit).")
         return 0
 
-    # 8. Commit and push automatically
+    # 7. Commit and push automatically
     status = run_git("status", "--porcelain", "--", "README.md", capture=True)
     if not status.stdout.strip():
         print("No changes to README.md; skipping commit and push.")
         return 0
 
-    commit_msg = (
-        f"Mark {app_name} ({canonical_exe}) as resolved"
-        if move_to_resolved
-        else f"Remove {app_name} ({canonical_exe}) from exclusions"
-    )
+    commit_msg = f"Remove {app_name} ({canonical_exe}) from exclusions"
 
     run_git("add", "--", "README.md")
     run_git("commit", "-m", commit_msg)
