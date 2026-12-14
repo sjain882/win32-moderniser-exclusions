@@ -51,3 +51,14 @@ ShareX.exe
 SourceGit.exe
 ```
 <!-- PROCESS_LIST_END -->
+
+---
+
+## Past Conflicts (Now Resolved)
+
+Applications that previously conflicted with Win32 Moderniser and have since been resolved:
+
+<!-- RESOLVED_TABLE_START -->
+| Application Name | Exe Name | Reason |
+| --- | --- | --- |
+<!-- RESOLVED_TABLE_END -->
