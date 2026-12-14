@@ -52,6 +52,17 @@ devenv.exe
 
 ---
 
+## Minor Notes
+
+Informational notes on minor quirks or observations — these applications do **not** need to be excluded:
+
+<!-- MINOR_TABLE_START -->
+| Application Name | Exe Name | Notes | Last Checked | Last Tested on Mod Version |
+| --- | --- | --- | --- | --- |
+<!-- MINOR_TABLE_END -->
+
+---
+
 ## Past Issues (Now Resolved)
 
 Applications that previously had issues with Win32 Moderniser and have since been resolved:
