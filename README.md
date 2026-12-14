@@ -13,7 +13,7 @@ A curated list of applications and executables recommended to exclude from the *
 | RetroBar | `RetroBar.exe` | TBD | TBD | TBD |
 | SmartContextMenu | `SmartContextMenu.exe` | Broken settings window in dark theme (white areas everywhere) | 2026-12-14 | 1.0.5.1 |
 | ShareX | `ShareX.exe` | In ShareX 21 (legacy WinForms version) the image editor's text boxes gets silently inverted in colour, which only shows up on image save, causing data loss. This can be resolved by either excluding it from this mod, or upgrading ShareX to its new vibecoded slop UI. Unfortunately, the image editor in ShareX 21 does not load under a separate .exe name so all of ShareX must be excluded. | 2026-12-14 | 1.0.5.1 |
-| SourceGit | `SourceGit.exe` | TBD | TBD | TBD |
+| SourceGit | `SourceGit.exe` | Heavy cursor lag when launching the program for 3-4s, unconfirmed if related to this mod, investigating | 2026-12-14 | 1.0.5.1 |
 <!-- TABLE_END -->
 
 ---
