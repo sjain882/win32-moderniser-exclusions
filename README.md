@@ -10,7 +10,7 @@ A curated list of applications and executables recommended to exclude from the *
 | Directory Opus | `DOpus.exe` | Conflicts with DOpus' own proprietary styling that it applies to explorer based subprocesses, and over time, mods that override accent colours (such as custom title bar mods, this mod, Accent Highlight Color) can cause DOpus's light theme titlebar colour to become glitched into a solid fill of the system's accent colour, which looks wrong and is broken. Fixing it is not possible without manually restoring a backup or editing the theme files manually (quite difficult). It seems to bake itself into DOpus even after all mods / windhawk is disabled and is very hard to remove, usually happens after a few weeks. | 2026-12-14 | 1.0.5.1 |
 | Windhawk | `windhawk.exe` | TBD | TBD | TBD |
 | Telegram | `Telegram.exe` | TBD | TBD | TBD |
-| RetroBar | `RetroBar.exe` | TBD | TBD | TBD |
+| RetroBar | `RetroBar.exe` | Right click context menu on the taskbar showed white on white text in dark theme. | 2026-12-14 | 1.0.5.1 |
 | SmartContextMenu | `SmartContextMenu.exe` | Broken settings window in dark theme (white areas everywhere) | 2026-12-14 | 1.0.5.1 |
 | ShareX | `ShareX.exe` | In ShareX 21 (legacy WinForms version) the image editor's text boxes gets silently inverted in colour, which only shows up on image save, causing data loss. This can be resolved by either excluding it from this mod, or upgrading ShareX to its new vibecoded slop UI. Unfortunately, the image editor in ShareX 21 does not load under a separate .exe name so all of ShareX must be excluded. | 2026-12-14 | 1.0.5.1 |
 | SourceGit | `SourceGit.exe` | Heavy cursor lag when launching the program for 3-4s, unconfirmed if related to this mod, investigating | 2026-12-14 | 1.0.5.1 |
