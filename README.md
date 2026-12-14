@@ -59,6 +59,7 @@ Informational notes on minor quirks or observations — these applications do **
 <!-- MINOR_TABLE_START -->
 | Application Name | Exe Name | Notes | Last Checked | Last Tested on Mod Version |
 | --- | --- | --- | --- | --- |
+| Autoruns | `Autoruns64.exe` | Select Options > Themes > Dark manually - Light and/or Use System Setting won't work properly. | 2026-12-14 | 1.0.5.1 |
 <!-- MINOR_TABLE_END -->
 
 ---
