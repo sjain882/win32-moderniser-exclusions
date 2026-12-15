@@ -13,6 +13,7 @@ A curated list of applications and executables recommended to exclude from the *
 | ShareX | `ShareX.exe` | In ShareX 21 (legacy WinForms version) the image editor's text boxes gets silently inverted in colour, which only shows up on image save, causing data loss. This can be resolved by either excluding it from this mod, or upgrading ShareX to its new vibecoded slop UI. Unfortunately, the image editor in ShareX 21 does not load under a separate .exe name so all of ShareX must be excluded. | 2026-12-14 | 1.0.5.1 |
 | SourceGit | `SourceGit.exe` | Heavy cursor lag when launching the program for 3-4s, unconfirmed if related to this mod, investigating | 2026-12-14 | 1.0.5.1 |
 | Visual Studio 2019/2022/2026+ | `devenv.exe` | Various broken dialogs, such as Options and Import/Export settings | 2026-12-14 | 1.0.5.1 |
+| Quick Share by Google (not the Samsung edition, formerly Nearby Share) | `nearby_share.exe` | Instant CTD on launch | 2026-12-15 | 1.0.5.1 |
 <!-- TABLE_END -->
 
 ---
@@ -30,6 +31,7 @@ DarkModeExcludeList:
   - target: SourceGit.exe
   - target: SmartContextMenu.exe
   - target: devenv.exe
+  - target: nearby_share.exe
 ```
 <!-- DARK_MODE_LIST_END -->
 
@@ -47,6 +49,7 @@ SmartContextMenu.exe
 ShareX.exe
 SourceGit.exe
 devenv.exe
+nearby_share.exe
 ```
 <!-- PROCESS_LIST_END -->
 
